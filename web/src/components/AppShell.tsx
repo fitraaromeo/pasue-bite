@@ -49,7 +49,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Konten Halaman */}
-        <main className="flex-1 px-4 py-5 pb-24">{children}</main>
+        <main className="flex-1 px-4 py-5">{children}</main>
+
+        {/* Footer Author */}
+        <footer className="px-4 pt-3 pb-24 text-center border-t border-stone-200/70 dark:border-stone-800/70">
+          <p className="text-[11px] text-stone-400 dark:text-stone-500">Dikembangkan oleh</p>
+          <p className="text-xs font-semibold text-stone-600 dark:text-stone-300 mt-0.5">
+            Fryda Erlita Artika Sari
+          </p>
+          <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            NIM 202510230110498
+          </p>
+        </footer>
 
         {/* Bottom Navigation */}
         <nav className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-stone-200 dark:border-stone-800 bg-white/95 dark:bg-stone-900/95 backdrop-blur">
