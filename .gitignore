@@ -1,0 +1,15 @@
+# Environment variables
+.env
+.env.*
+web/.env.local
+
+# Python
+api/venv/
+api/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Next.js / Node
+web/node_modules/
+web/.next/
+web/out/
