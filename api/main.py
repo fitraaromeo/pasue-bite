@@ -17,12 +17,16 @@ load_dotenv(dotenv_path=env_path)
 
 app = FastAPI(title="PauseBite API", version="1.0.0")
 
-# Izinkan frontend Next.js (localhost:3000) mengakses API ini
-allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+# Izinkan frontend Next.js (lokal & produksi Vercel) mengakses API ini
+env_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+allowed_origins = list(set(env_origins + [
+    "https://pausebite.vercel.app",
+    "http://localhost:3000",
+]))
 
 app.add_middleware(
     CORSMiddleware,
