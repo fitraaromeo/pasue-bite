@@ -23,10 +23,11 @@ Setiap fitur dalam produk ini dibangun berdasarkan mekanisme kognitif dan regula
 ## 2. Arsitektur Teknis & Strategi Gemini API (Free Tier)
 Untuk memastikan biaya operasional tetap nol rupiah, keamanan klinis terjaga, dan aplikasi tetap berjalan andal saat demo/presentasi, sistem menggunakan arsitektur **Hybrid (Rule-Based + On-Demand Gemini Free Tier)**:
 
-* **Frontend:** Next.js / React + Tailwind CSS (desain minimalis, menenangkan, mendukung *Dark/Light Mode*, dan *mobile-first*).
-* **Backend & Database:** Next.js API Routes / FastAPI dengan PostgreSQL atau Supabase (menyimpan sesi kuis, log emosi, dan statistik pemicu; mendukung *Guest Mode* via `session_id` agar pengguna dapat mencoba tanpa wajib mendaftar).
+* **Frontend (`web/`):** Next.js (App Router, TypeScript) + Tailwind CSS v4 + `lucide-react` (desain minimalis, menenangkan, mendukung *Dark/Light Mode*, dan *mobile-first*, di-deploy di Vercel: `https://pausebite.vercel.app`).
+* **Backend (`api/`):** Python FastAPI (di-deploy secara *serverless* di Vercel: `https://pausebite-api-two.vercel.app`).
+* **Database:** Supabase (PostgreSQL Free Tier) dengan 3 tabel (`assessments`, `reframing_logs`, `checkins`) serta *Row Level Security (RLS)* aktif; mendukung *Guest Mode* via `session_id` di `localStorage` agar pengguna dapat mencoba tanpa wajib mendaftar.
 * **Penyedia LLM (Free Tier):**
-  * **Primary Model:** `gemini-2.5-flash` via Google AI Studio (`GEMINI_API_KEY`) karena latensi cepat (~1 detik), kuota token harian/per menit besar, dan kemampuan bahasa Indonesia yang alami.
+  * **Primary Model:** `gemini-3.5-flash-lite` via Google AI Studio (`GEMINI_API_KEY`, SDK `google-genai`) karena latensi cepat (~1 detik), kuota Free Tier memadai, dan kemampuan bahasa Indonesia yang alami.
   * **Fallback (Pengaman):** Apabila kuota *rate limit* tercapai atau koneksi terputus saat demo, sistem otomatis beralih ke *template* CBT *rule-based* lokal tanpa menampilkan pesan *error* kepada pengguna.
 * **Strategi Optimasi Token:**
   * Pemanggilan Gemini API bersifat *on-demand* (hanya aktif pada fitur *AI Cognitive Reframing*).
@@ -81,9 +82,17 @@ Untuk memastikan biaya operasional tetap nol rupiah, keamanan klinis terjaga, da
 
 ## 4. Konfigurasi Gemini API & Guardrails
 
-### Environment Variable (`.env`)
+### Environment Variable (`.env` di root untuk Backend & `web/.env.local` untuk Frontend)
 ```env
+# Root .env (Backend FastAPI)
 GEMINI_API_KEY=AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
+SUPABASE_KEY=sb_secret_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ALLOWED_ORIGINS=https://pausebite.vercel.app,http://localhost:3000
+```
+```env
+# web/.env.local (Frontend Next.js)
+NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
 ### System Instruction (`system_instruction`)
@@ -101,7 +110,7 @@ Aturan ketat:
 ```
 
 ### Parameter API Request
-* **Endpoint:** `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`
+* **Model / Endpoint:** `gemini-3.5-flash-lite` (`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent` via SDK `google-genai`)
 * **Temperature:** `0.6` (seimbang antara empatik dan konsisten mengikuti format)
 * **Max Output Tokens:** `220`
 
@@ -111,10 +120,11 @@ Aturan ketat:
 
 | Endpoint | Method | Fungsi | Sumber Proses |
 | :--- | :--- | :--- | :--- |
+| `/health` | `GET` | Memeriksa status server, ketersediaan `GEMINI_API_KEY`, dan konfigurasi Supabase. | Health Check |
 | `/api/assess` | `POST` | Menghitung skor *Cek Lapar* (fisik vs. emosional) dan menyimpan log awal. | Rule-based logic |
-| `/api/reframe` | `POST` | Mengirim emosi + konteks ke Gemini API (`gemini-2.5-flash`) dengan fallback lokal. | Gemini API + Fallback |
+| `/api/reframe` | `POST` | Mengirim emosi + konteks ke Gemini API (`gemini-3.5-flash-lite`) dengan fallback lokal. | Gemini API + Fallback |
 | `/api/checkin` | `POST` | Menyimpan hasil evaluasi pasca-timer (skor *craving* awal vs. akhir). | Database |
-| `/api/analytics` | `GET` | Mengambil ringkasan pola pemicu, jam rawan, dan rata-rata penurunan *craving*. | Database Query |
+| `/api/analytics` | `GET` | Mengambil ringkasan pola pemicu, jam rawan (WIB), dan rata-rata penurunan *craving*. | Database Query |
 
 ---
 
