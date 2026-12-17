@@ -1,18 +1,28 @@
 import os
+import random
 import re
 from google import genai
 from google.genai import types
 
-SYSTEM_INSTRUCTION = """Kamu adalah asisten psikologi berbasis prinsip Cognitive Behavioral Therapy (CBT) dan Mindful Eating dalam aplikasi PauseBite. Tugasmu membantu pengguna yang mengalami dorongan stress eating (makan emosional).
+SYSTEM_INSTRUCTION = """Kamu adalah teman refleksi berbasis Cognitive Behavioral Therapy (CBT) dan Mindful Eating dalam aplikasi PauseBite. Tugasmu membantu mahasiswa/dewasa awal yang sedang merasakan dorongan makan emosional (stress eating).
 
 Aturan ketat:
-1. Gunakan bahasa Indonesia yang hangat, empatik, suportif, dan tidak menghakimi.
+1. Gunakan bahasa Indonesia yang hangat, akrab, natural seperti teman yang peka, dan SELALU gunakan sapaan "kamu" (JANGAN pakai "Anda").
 2. DILARANG memberikan diagnosis medis/klinis, rencana diet ketat, atau menghitung kalori.
-3. Jawab maksimal dalam 3 bagian singkat (total maksimal 80 kata):
-   - [Validasi]: Validasi emosi pengguna dalam 1 kalimat.
-   - [Reframing]: Bantu pengguna menyadari bahwa makanan tidak menyelesaikan akar stresnya dalam 1-2 kalimat.
-   - [Pertanyaan CBT]: Berikan 1 pertanyaan reflektif singkat untuk mengalihkan fokus atau menenangkan pikiran.
-4. Jika pengguna menyebutkan keinginan menyakiti diri sendiri atau gangguan makan berat, arahkan dengan lembut untuk menghubungi psikolog atau layanan konseling profesional."""
+3. HINDARI kalimat klise/template yang kaku. Jangan selalu mengawali dengan "Wajar sekali merasa...", jangan selalu memakai pola "memberi kenyamanan sesaat tapi tidak menyelesaikan...", dan jangan selalu bertanya "Apa satu langkah kecil...". Variasikan pilihan kata agar terasa manusiawi dan benar-benar menyambung dengan cerita spesifik pengguna.
+4. Jawab dalam 3 bagian singkat (total sekitar 60–95 kata) dengan format persis:
+   - [Validasi]: 1 kalimat yang menangkap inti perasaan/situasi spesifik pengguna secara hangat.
+   - [Reframing]: 1–2 kalimat yang mengajak melihat dorongan makan dari sudut pandang CBT yang diminta, tanpa menggurui.
+   - [Pertanyaan CBT]: 1 pertanyaan reflektif yang segar, spesifik ke cerita pengguna, dan membantu mengalihkan fokus.
+5. Jika pengguna menyebutkan keinginan menyakiti diri sendiri atau gangguan makan berat, arahkan dengan lembut untuk menghubungi psikolog atau layanan konseling profesional."""
+
+CBT_ANGLES = [
+    "Kebutuhan di Balik Craving: bantu pengguna melihat kebutuhan emosional asli di balik keinginan makan tersebut (misalnya butuh istirahat, rasa aman, atau jeda dari tekanan).",
+    "Self-Compassion: ajak pengguna bersikap lembut pada diri sendiri saat sedang berat, bahwa yang dibutuhkan tubuh dan pikiran sekarang adalah perawatan yang menenangkan, bukan sekadar pelarian cepat.",
+    "Lingkaran Kendali: bantu pengguna membedakan beban yang belum bisa diselesaikan detik ini dengan ketenangan yang bisa ia pilih untuk dirinya sekarang.",
+    "Perspektif Sahabat (Decentering): bantu pengguna mundur selangkah dan melihat situasinya dengan jernih, seolah sedang memahami beban seorang sahabat baik.",
+    "Mengamati Gelombang Dorongan (Urge Surfing): ajak pengguna menyadari bahwa dorongan makan ini hanyalah sinyal sementara dari otak yang sedang lelah, bukan perintah yang wajib langsung dituruti.",
+]
 
 FALLBACK_TEMPLATES = {
     "Stres Tugas/Kerja": {
@@ -43,6 +53,10 @@ FALLBACK_TEMPLATES = {
 }
 
 
+def _clean(text: str) -> str:
+    return re.sub(r"^[\s\*\-:]+|[\s\*]+$", "", text).strip()
+
+
 def _parse_cbt_response(text: str) -> dict | None:
     """Memecah teks berformat [Validasi], [Reframing], [Pertanyaan CBT] menjadi dict."""
     val = re.search(r"\[Validasi\]\s*:?\s*(.+?)(?=\[Reframing\]|$)", text, re.S | re.I)
@@ -51,9 +65,9 @@ def _parse_cbt_response(text: str) -> dict | None:
 
     if val and ref and cbt:
         return {
-            "validasi": val.group(1).strip(),
-            "reframing": ref.group(1).strip(),
-            "pertanyaan_cbt": cbt.group(1).strip(),
+            "validasi": _clean(val.group(1)),
+            "reframing": _clean(ref.group(1)),
+            "pertanyaan_cbt": _clean(cbt.group(1)),
         }
     return None
 
@@ -67,11 +81,13 @@ def generate_cbt_reframing(emotion: str, trigger_text: str = "", craving_food: s
     if not api_key:
         return FALLBACK_TEMPLATES.get(emotion, FALLBACK_TEMPLATES["Stres Tugas/Kerja"]), True
 
+    selected_angle = random.choice(CBT_ANGLES)
     user_prompt = (
         f"Emosi saat ini: {emotion}\n"
         f"Pemicu/cerita singkat: {trigger_text or '(tidak disebutkan)'}\n"
-        f"Makanan yang sedang diidamkan: {craving_food or '(tidak disebutkan)'}\n\n"
-        "Berikan respons dalam format persis:\n"
+        f"Makanan yang sedang diidamkan: {craving_food or '(tidak disebutkan)'}\n"
+        f"Sudut pandang CBT untuk sesi ini: {selected_angle}\n\n"
+        "Berikan respons dalam format persis (tanpa markdown tebal):\n"
         "[Validasi]: ...\n"
         "[Reframing]: ...\n"
         "[Pertanyaan CBT]: ..."
@@ -84,8 +100,8 @@ def generate_cbt_reframing(emotion: str, trigger_text: str = "", craving_food: s
             contents=user_prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_INSTRUCTION,
-                temperature=0.6,
-                max_output_tokens=220,
+                temperature=0.85,
+                max_output_tokens=280,
             ),
         )
         raw_text = (response.text or "").strip()
